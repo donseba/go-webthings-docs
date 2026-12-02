@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 
 	track "github.com/savage-software-com/track-client"
@@ -49,6 +51,29 @@ func isNavigation(r *http.Request) bool {
 	}
 
 	return strings.HasSuffix(r.Header.Get("HX-Target"), "#content")
+}
+
+// clientIP returns the visitor's address from the request header named
+// header, such as CF-Connecting-IP behind Cloudflare, and the direct peer
+// when the header holds no address. Without a header name it returns nil,
+// so the tracker uses its TrustedProxies.
+func clientIP(header string) func(*http.Request) string {
+	if header == "" {
+		return nil
+	}
+
+	return func(r *http.Request) string {
+		if addr, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get(header))); err == nil {
+			return addr.Unmap().String()
+		}
+
+		host, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			return r.RemoteAddr
+		}
+
+		return host
+	}
 }
 
 // list splits a comma-separated value, such as TRACK_TRUSTED_PROXIES, and

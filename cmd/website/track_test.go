@@ -199,6 +199,35 @@ func TestCountNavigationsWithoutToken(t *testing.T) {
 	}
 }
 
+func TestClientIP(t *testing.T) {
+	if clientIP("") != nil {
+		t.Fatal("without a header name the tracker should use its trusted proxies")
+	}
+
+	fromCloudflare := clientIP("CF-Connecting-IP")
+
+	for _, test := range []struct {
+		header, want string
+	}{
+		{"203.0.113.7", "203.0.113.7"},
+		{" 2001:db8::1 ", "2001:db8::1"},
+		{"::ffff:203.0.113.7", "203.0.113.7"},
+		{"", "192.0.2.1"},
+		{"not an address", "192.0.2.1"},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.RemoteAddr = "192.0.2.1:52000"
+
+		if test.header != "" {
+			req.Header.Set("CF-Connecting-IP", test.header)
+		}
+
+		if got := fromCloudflare(req); got != test.want {
+			t.Fatalf("CF-Connecting-IP %q: got %q, want %q", test.header, got, test.want)
+		}
+	}
+}
+
 func TestList(t *testing.T) {
 	got := list(" 10.0.0.0/8, ,127.0.0.1 ")
 	if !slices.Equal(got, []string{"10.0.0.0/8", "127.0.0.1"}) {

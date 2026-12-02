@@ -79,7 +79,8 @@ token stays out of the repository; the server's environment holds it:
 | Variable | |
 | --- | --- |
 | `TRACK_TOKEN` | the token of gowebthings.com at Track. Without it, as in development, nothing is counted. |
-| `TRACK_TRUSTED_PROXIES` | the proxies in front of the website, comma-separated addresses or ranges such as `172.16.0.0/12`, whose `X-Forwarded-For` gives the visitor's address. Leave it empty when visitors reach the website directly. |
+| `TRACK_CLIENT_IP_HEADER` | the request header that holds the visitor's address. gowebthings.com runs behind Cloudflare and Caddy, so set `CF-Connecting-IP`; set it only when every request comes through Cloudflare. |
+| `TRACK_TRUSTED_PROXIES` | without `TRACK_CLIENT_IP_HEADER`: the proxies in front of the website, comma-separated addresses or ranges such as `172.16.0.0/12`, whose `X-Forwarded-For` gives the visitor's address. Leave both empty when visitors reach the website directly. |
 
 One registration covers gowebthings.com and its subdomains. With a token, the
 main site's footer links to `/track-opt-out`, where visitors choose not to be

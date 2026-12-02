@@ -31,11 +31,14 @@ func run() error {
 
 	// Track counts the visits on the server, with the token of
 	// gowebthings.com; without TRACK_TOKEN, as in development, it counts
-	// nothing. TRACK_TRUSTED_PROXIES names the proxies in front of the site,
-	// comma-separated, whose X-Forwarded-For gives the visitor's address.
+	// nothing. TRACK_CLIENT_IP_HEADER names the header that holds the
+	// visitor's address, such as CF-Connecting-IP behind Cloudflare; else
+	// TRACK_TRUSTED_PROXIES names the proxies in front of the site,
+	// comma-separated, whose X-Forwarded-For gives it.
 	tracker, err := track.New(track.Config{
 		Token:          os.Getenv("TRACK_TOKEN"),
 		SiteName:       "go-webthings docs",
+		ClientIP:       clientIP(os.Getenv("TRACK_CLIENT_IP_HEADER")),
 		TrustedProxies: list(os.Getenv("TRACK_TRUSTED_PROXIES")),
 		OptOutDomain:   "gowebthings.com",
 	})
