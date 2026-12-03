@@ -54,6 +54,7 @@ func registerDomain(r *router.Router, domain string) {
 func registerMainRoutes(r *router.Router, domain, routeScope string) {
 	registerStaticRoutes(r, mainFS)
 	r.Get("/", mainIndex).As(fmt.Sprintf("%s.%s.index", domain, routeScope))
+	r.Get("/llms.txt", llmsText).As(fmt.Sprintf("%s.%s.llms", domain, routeScope))
 	r.Get("/bulletin", mainBulletin).As(fmt.Sprintf("%s.%s.bulletin", domain, routeScope))
 	r.Get("/components", mainComponentsPage).As(fmt.Sprintf("%s.%s.components", domain, routeScope))
 	r.Get("/modules", mainModulesPage).As(fmt.Sprintf("%s.%s.modules", domain, routeScope))

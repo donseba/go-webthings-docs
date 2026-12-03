@@ -593,6 +593,66 @@
     text-align: right;
 }
 
+/* docs.gowebthings.com/go-webthings: a guide's "On this page" and its images */
+
+.docs-body .guide-toc {
+    display: grid;
+    gap: .6rem;
+    border: 1px solid rgba(51, 65, 85, .8);
+    border-radius: 6px;
+    background: rgba(15, 23, 42, .64);
+    padding: .9rem 1rem;
+}
+
+.docs-body .guide-toc strong {
+    color: #94a3b8;
+    font-family: var(--docs-mono);
+    font-size: .75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.docs-body .guide-toc ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem 1.1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.docs-body .guide-toc ol a {
+    color: #e2e8f0;
+}
+
+.docs-body .guide-toc ol a:hover {
+    color: #f8fafc;
+    text-decoration: underline;
+}
+
+.docs-body .guide-toc .guide-source {
+    justify-self: start;
+    color: #64748b;
+    font-family: var(--docs-mono);
+    font-size: .75rem;
+}
+
+.docs-body .module-article blockquote {
+    margin: 0;
+    border-left: 3px solid rgba(148, 163, 184, .55);
+    padding: .2rem 0 .2rem 1rem;
+    color: #e2e8f0;
+    font-style: italic;
+}
+
+.docs-body .module-article p img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid rgba(51, 65, 85, .8);
+    border-radius: 6px;
+}
+
 @media (max-width: 700px) {
     .docs-body .module-meta {
         grid-template-columns: auto minmax(0, 1fr);

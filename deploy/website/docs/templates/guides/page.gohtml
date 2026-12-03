@@ -2,6 +2,22 @@
 <article class="module-article grid max-w-5xl gap-6">
     {{ template "hero.gohtml" .Article }}
 
+    {{ if or .Sections .MarkdownURL }}
+        <nav class="guide-toc" aria-label="On this page">
+            {{ with .Sections }}
+                <strong>On this page</strong>
+                <ol>
+                    {{ range . }}
+                        <li><a href="#{{ .ID }}">{{ .Title }}</a></li>
+                    {{ end }}
+                </ol>
+            {{ end }}
+            {{ with .MarkdownURL }}
+                <a class="guide-source" href="{{ . }}" type="text/markdown">this page as Markdown</a>
+            {{ end }}
+        </nav>
+    {{ end }}
+
     {{ .Body }}
 
     <nav class="module-pager" aria-label="Guides">
