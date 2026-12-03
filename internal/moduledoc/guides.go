@@ -27,6 +27,19 @@ type Guide struct {
 	Title   string
 	Summary string
 	Body    template.HTML
+	// Sections are the second-level headings of the body, in order: the
+	// guide's "On this page".
+	Sections []GuideSection `json:",omitempty"`
+	// Markdown is the guide's source, served next to its page with .md
+	// added to its address, for readers and tools that want plain text.
+	Markdown string `json:",omitempty"`
+}
+
+// GuideSection is a second-level heading of a guide.
+type GuideSection struct {
+	// ID is the heading's anchor in the body, without "#".
+	ID    string
+	Title string
 }
 
 // LoadGuides reads the guides file of fsys.

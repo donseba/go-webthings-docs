@@ -10,6 +10,7 @@ import (
 
 func registerDocsRoutes(r *router.Router, domain string) {
 	r.Get("/", docsIndex).As(fmt.Sprintf("%s.docs.index", domain))
+	r.Get("/llms.txt", llmsText).As(fmt.Sprintf("%s.docs.llms", domain))
 	r.Get("/{element}", docsElement).As(fmt.Sprintf("%s.docs.element", domain))
 	registerGoPartialDocsRoutes(r, domain)
 	registerGoClueDocsRoutes(r, domain)

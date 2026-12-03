@@ -2,6 +2,22 @@
 <article class="module-article grid max-w-5xl gap-6">
     {{ template "hero.gohtml" .Article }}
 
+    <h2 id="where-to-start">Where to start</h2>
+    <section class="module-grid" aria-label="Where to start">
+        <a class="module-card" href="/go-webthings/tutorial-first-site" hx-get="/go-webthings/tutorial-first-site" hx-target="#content" hx-push-url="true">
+            <strong>Start a site</strong>
+            <span class="module-card-summary">Copy the starter and build the website of a bakery, step by step, in about twenty minutes.</span>
+        </a>
+        <a class="module-card" href="/go-webthings/choosing#use-one-package-in-your-own-application" hx-get="/go-webthings/choosing" hx-target="#content" hx-push-url="true">
+            <strong>Use one package</strong>
+            <span class="module-card-summary">Add go-router, go-partial, go-form or another package to an application of your own, and keep the rest.</span>
+        </a>
+        <a class="module-card" href="/go-webthings/choosing" hx-get="/go-webthings/choosing" hx-target="#content" hx-push-url="true">
+            <strong>Still deciding?</strong>
+            <span class="module-card-summary">What go-webthings is a good fit for, what it is not, and its status.</span>
+        </a>
+    </section>
+
     {{ range .Groups }}
         <h2 id="{{ .Name }}">{{ .Name }}</h2>
         <section class="module-grid" aria-label="{{ .Name }}">

@@ -18,6 +18,16 @@ tasks:
     vars:
       WEBTHINGS: '{{.WEBTHINGS | default (print .ROOT_DIR "/../go-webthings")}}'
 
+  tutorials:
+    desc: 'Follow the tutorials of a go-webthings checkout from an empty folder and remake their images (needs Task, VHS, ffmpeg, gif2webp and port 8092; one tutorial: task tutorials -- -only tutorial-first-site)'
+    dir: tools/tutorials
+    env:
+      GOWORK: 'off'
+    cmds:
+      - go run . -webthings "{{.WEBTHINGS}}" -out "{{.ROOT_DIR}}/deploy/website/docs/assets/tutorials" {{.CLI_ARGS}}
+    vars:
+      WEBTHINGS: '{{.WEBTHINGS | default (print .ROOT_DIR "/../go-webthings")}}'
+
   install-tailwind:
     desc: Install tailwindcss for the current OS
     cmds:

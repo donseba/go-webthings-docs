@@ -42,10 +42,15 @@ type GuideCard struct {
 
 // GuidePageData is the dot of a guide.
 type GuidePageData struct {
-	Article  DocsArticleData
-	Body     template.HTML
-	Previous *ModulePageLink
-	Next     *ModulePageLink
+	Article DocsArticleData
+	Body    template.HTML
+	// Sections are the guide's second-level headings, listed above the body
+	// as "On this page" when there are two or more.
+	Sections []moduledoc.GuideSection
+	// MarkdownURL is the address of the guide's Markdown source.
+	MarkdownURL string
+	Previous    *ModulePageLink
+	Next        *ModulePageLink
 }
 
 const (
@@ -98,7 +103,24 @@ func registerGuideRoutes(r *router.Router, domain string) {
 		r.Get(guidesBase+"/"+guide.Slug, func(w http.ResponseWriter, req *http.Request) {
 			guideDocs.page(w, req, i)
 		}).As(fmt.Sprintf("%s.go-webthings.%s", domain, guide.Slug))
+
+		r.Get(guidesBase+"/"+guide.Slug+".md", func(w http.ResponseWriter, req *http.Request) {
+			guideDocs.markdown(w, req, i)
+		}).As(fmt.Sprintf("%s.go-webthings.%s.md", domain, guide.Slug))
 	}
+}
+
+// markdown serves a guide's Markdown source as plain text.
+func (s *guidesSite) markdown(w http.ResponseWriter, r *http.Request, index int) {
+	guide := s.order[index]
+	if guide.Markdown == "" {
+		renderNotFound(w, r)
+
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	_, _ = w.Write([]byte(guide.Markdown))
 }
 
 func (s *guidesSite) overview(w http.ResponseWriter, r *http.Request) {
@@ -140,6 +162,14 @@ func (s *guidesSite) page(w http.ResponseWriter, r *http.Request, index int) {
 	data := GuidePageData{
 		Article: article(page),
 		Body:    resolveLinks(r, guide.Body),
+	}
+
+	if len(guide.Sections) > 1 {
+		data.Sections = guide.Sections
+	}
+
+	if guide.Markdown != "" {
+		data.MarkdownURL = guidesBase + "/" + guide.Slug + ".md"
 	}
 
 	if index > 0 {

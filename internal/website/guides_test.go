@@ -3,6 +3,7 @@ package website
 import (
 	"html"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -77,5 +78,95 @@ func TestResolveLinks(t *testing.T) {
 
 	if string(got) != want {
 		t.Fatalf("resolveLinks:\n got %s\nwant %s", got, want)
+	}
+}
+
+func TestGuideMarkdown(t *testing.T) {
+	for _, guide := range guideDocs.order {
+		path := guidesBase + "/" + guide.Slug + ".md"
+
+		t.Run(path, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req.Host = "docs.gowebthings.com"
+
+			rec := httptest.NewRecorder()
+			NewRouter().ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status %d", rec.Code)
+			}
+
+			if got := rec.Header().Get("Content-Type"); got != "text/markdown; charset=utf-8" {
+				t.Fatalf("content type %q", got)
+			}
+
+			if rec.Body.String() != guide.Markdown || !strings.HasPrefix(guide.Markdown, "# ") {
+				t.Fatal("the body should be the guide's Markdown source")
+			}
+
+			_, page := get(t, "docs.gowebthings.com", guidesBase+"/"+guide.Slug, false)
+			if !strings.Contains(page, `href="`+path+`"`) {
+				t.Fatal("the page should link to its Markdown")
+			}
+		})
+	}
+}
+
+func TestGuideSections(t *testing.T) {
+	for _, guide := range guideDocs.order {
+		if len(guide.Sections) < 2 {
+			continue
+		}
+
+		_, body := get(t, "docs.gowebthings.com", guidesBase+"/"+guide.Slug, false)
+
+		for _, section := range guide.Sections {
+			if !strings.Contains(body, `<a href="#`+section.ID+`">`) || !strings.Contains(body, `id="`+section.ID+`"`) {
+				t.Errorf("%s: On this page misses #%s, or the body has no such heading", guide.Slug, section.ID)
+			}
+		}
+	}
+}
+
+func TestGuidesWhereToStart(t *testing.T) {
+	_, body := get(t, "docs.gowebthings.com", guidesBase, false)
+
+	for _, slug := range []string{"tutorial-first-site", "choosing"} {
+		if _, ok := guideDocs.groups[slug]; !ok {
+			t.Fatalf("Where to start links to %s, which is not a guide", slug)
+		}
+
+		if !strings.Contains(body, `href="`+guidesBase+"/"+slug) {
+			t.Fatalf("Where to start should link to %s", slug)
+		}
+	}
+}
+
+func TestLLMSText(t *testing.T) {
+	for _, host := range []string{"docs.gowebthings.com", "gowebthings.com"} {
+		req := httptest.NewRequest(http.MethodGet, "/llms.txt", nil)
+		req.Host = host
+
+		rec := httptest.NewRecorder()
+		NewRouter().ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Body.String(), "# go-webthings\n") {
+			t.Fatalf("%s/llms.txt: status %d", host, rec.Code)
+		}
+
+		body := rec.Body.String()
+
+		for _, guide := range guideDocs.order {
+			want := "(https://docs.gowebthings.com" + guidesBase + "/" + guide.Slug + ".md)"
+			if !strings.Contains(body, want) {
+				t.Fatalf("%s/llms.txt misses %s", host, want)
+			}
+		}
+
+		for _, module := range moduleSite.modules {
+			if !strings.Contains(body, "(https://modules.gowebthings.com/"+module.Slug+")") {
+				t.Fatalf("%s/llms.txt misses the module %s", host, module.Slug)
+			}
+		}
 	}
 }
