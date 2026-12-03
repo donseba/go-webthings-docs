@@ -593,18 +593,26 @@
     text-align: right;
 }
 
-/* docs.gowebthings.com/go-webthings: a guide's "On this page" and its images */
+/* docs.gowebthings.com/go-webthings: a guide's "On this page", which follows
+   the reader: a bar below the header, or on a wide screen a column next to
+   the text. guide-toc.js marks the section in view with aria-current. */
 
 .docs-body .guide-toc {
-    display: grid;
-    gap: .6rem;
+    position: sticky;
+    top: 4rem;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
     border: 1px solid rgba(51, 65, 85, .8);
     border-radius: 6px;
-    background: rgba(15, 23, 42, .64);
-    padding: .9rem 1rem;
+    background: rgba(11, 17, 26, .94);
+    backdrop-filter: blur(6px);
+    padding: .55rem 1rem;
 }
 
 .docs-body .guide-toc strong {
+    flex: none;
     color: #94a3b8;
     font-family: var(--docs-mono);
     font-size: .75rem;
@@ -614,27 +622,168 @@
 
 .docs-body .guide-toc ol {
     display: flex;
-    flex-wrap: wrap;
-    gap: .35rem 1.1rem;
+    flex: 1;
+    gap: 1.1rem;
     margin: 0;
     padding: 0;
+    overflow-x: auto;
     list-style: none;
+    scrollbar-width: none;
+    white-space: nowrap;
+}
+
+/* Side by side, the space lists put between their items (.content li + li)
+   would lift the first. */
+.docs-body .guide-toc li + li {
+    margin: 0;
 }
 
 .docs-body .guide-toc ol a {
-    color: #e2e8f0;
+    display: inline-block;
+    border-bottom: 2px solid transparent;
+    padding: .15rem 0;
+    color: #cbd5e1;
+    text-decoration: none;
 }
 
 .docs-body .guide-toc ol a:hover {
     color: #f8fafc;
-    text-decoration: underline;
 }
 
-.docs-body .guide-toc .guide-source {
-    justify-self: start;
-    color: #64748b;
+.docs-body .guide-toc ol a[aria-current] {
+    border-bottom-color: #38bdf8;
+    color: #f8fafc;
+}
+
+.docs-body .guide-source {
+    margin: -.75rem 0 0;
     font-family: var(--docs-mono);
     font-size: .75rem;
+}
+
+.docs-body .module-article .guide-source a {
+    color: #64748b;
+}
+
+/* A heading a link jumps to stays below the header and the bar. */
+.docs-body .module-article:has(.guide-toc) :is(h2, h3) {
+    scroll-margin-top: 7.5rem;
+}
+
+/* Below 900px the header scrolls away, so the bar sticks to the top; on a
+   phone, its links need all the room. */
+@media (max-width: 900px) {
+    .docs-body .guide-toc {
+        top: 0;
+    }
+
+    .docs-body .module-article:has(.guide-toc) :is(h2, h3) {
+        scroll-margin-top: 4.5rem;
+    }
+}
+
+@media (max-width: 600px) {
+    .docs-body .guide-toc strong {
+        display: none;
+    }
+}
+
+/* Wide enough for a column right of the text, which is 880px wide after the
+   rail and the sidebar of the centred 1440px page: there the list stands
+   upright and stays in place. */
+@media (min-width: 1700px) {
+    .docs-body .guide-toc {
+        position: fixed;
+        top: 6.5rem;
+        left: calc(50% + 624px);
+        width: 12.5rem;
+        max-height: calc(100vh - 8.5rem);
+        flex-direction: column;
+        align-items: stretch;
+        gap: .75rem;
+        overflow-y: auto;
+        border: 0;
+        background: none;
+        backdrop-filter: none;
+        padding: 0;
+    }
+
+    .docs-body .guide-toc ol {
+        flex-direction: column;
+        gap: .15rem;
+        overflow: visible;
+        white-space: normal;
+    }
+
+    .docs-body .guide-toc ol a {
+        display: block;
+        border-bottom: 0;
+        border-left: 2px solid rgba(51, 65, 85, .8);
+        padding: .25rem 0 .25rem .75rem;
+        font-size: .9rem;
+        line-height: 1.35;
+    }
+
+    .docs-body .guide-toc ol a[aria-current] {
+        border-left-color: #38bdf8;
+    }
+
+    .docs-body .module-article:has(.guide-toc) :is(h2, h3) {
+        scroll-margin-top: 5rem;
+    }
+}
+
+/* A long code block folds to its first twelve lines or so, with a fade and
+   a button (code-fold.js). */
+
+.docs-body .code-fold {
+    display: grid;
+    margin: .9rem 0 1.2rem;
+    /* "Show less" brings its start back below the header and the bar. */
+    scroll-margin-top: 8rem;
+}
+
+.docs-body .code-fold pre {
+    margin: 0;
+}
+
+.docs-body .code-fold.is-folded pre {
+    max-height: 21.5rem;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
+    mask-image: linear-gradient(to bottom, #000 72%, transparent);
+}
+
+.docs-body .code-fold-toggle {
+    justify-self: center;
+    margin-top: -1rem;
+    border: 1px solid rgba(71, 85, 105, .85);
+    border-radius: 999px;
+    background: #0f172a;
+    padding: .35rem .95rem;
+    color: #e2e8f0;
+    font-family: var(--docs-mono);
+    font-size: .8rem;
+    cursor: pointer;
+}
+
+.docs-body .code-fold:not(.is-folded) .code-fold-toggle {
+    margin-top: .5rem;
+}
+
+.docs-body .code-fold-toggle:hover {
+    border-color: rgba(148, 163, 184, .55);
+    color: #f8fafc;
+}
+
+/* A guide's images */
+
+.docs-body .module-article p img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid rgba(51, 65, 85, .8);
+    border-radius: 6px;
 }
 
 .docs-body .module-article blockquote {
@@ -645,13 +794,6 @@
     font-style: italic;
 }
 
-.docs-body .module-article p img {
-    display: block;
-    max-width: 100%;
-    height: auto;
-    border: 1px solid rgba(51, 65, 85, .8);
-    border-radius: 6px;
-}
 
 @media (max-width: 700px) {
     .docs-body .module-meta {

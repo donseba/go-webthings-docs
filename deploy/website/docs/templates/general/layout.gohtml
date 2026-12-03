@@ -18,7 +18,7 @@
     <meta name="twitter:image" content="{{ .SEO.Image }}">
     <link rel="icon" href="/assets/img/favicon.ico" sizes="any">
     <script src="https://unpkg.com/htmx.org@4.0.0/dist/htmx.min.js"></script>
-    <link rel="stylesheet" href="/assets/css/styles.css?v=20261026">
+    <link rel="stylesheet" href="/assets/css/styles.css?v=20261203">
     <script>
         function scrollToCurrentHash() {
             if (!window.location.hash) {
@@ -50,6 +50,8 @@
         window.addEventListener("load", scrollToCurrentHash);
     </script>
     <script src="/assets/js/code-highlight.js?v=20261026" defer></script>
+    <script src="/assets/js/guide-toc.js?v=20261203" defer></script>
+    <script src="/assets/js/code-fold.js?v=20261203" defer></script>
 </head>
 {{/* htmx 4 swaps a 4xx or 5xx answer and pushes its URL; leave the page as it is, as htmx 2 did. */}}
 <body class="docs-body m-0 min-h-screen bg-[#0b111a] font-sans text-slate-100" hx-status:4xx:inherited="swap:none push:false" hx-status:5xx:inherited="swap:none push:false">

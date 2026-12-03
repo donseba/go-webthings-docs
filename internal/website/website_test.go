@@ -208,7 +208,7 @@ func TestSubdomainElementRoutes(t *testing.T) {
 				`<title>Typed contracts for Go templates - go-clue docs</title>`,
 				`<link rel="icon" href="/assets/img/favicon.ico" sizes="any">`,
 				"href=\"/go-clue/install\"",
-				"href=\"/assets/css/styles.css?v=20261026\"",
+				"href=\"/assets/css/styles.css?v=20261203\"",
 				"src=\"/assets/js/code-highlight.js?v=20261026\"",
 				"src=\"/assets/img/logo-go-clue.png\"",
 				"href=\"/go-partial\"",
