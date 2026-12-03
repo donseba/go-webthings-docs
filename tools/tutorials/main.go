@@ -34,6 +34,13 @@ type tutorial struct {
 
 var tutorials = []tutorial{
 	{slug: "tutorial-first-site", run: firstSite},
+	{slug: "tutorial-own-design", run: ownDesign},
+	{slug: "tutorial-agenda", run: agenda},
+	{slug: "tutorial-together", run: together},
+	{slug: "tutorial-languages", run: languages},
+	{slug: "tutorial-visitors", run: visitors},
+	{slug: "tutorial-own-module", run: ownModule},
+	{slug: "tutorial-online", run: online},
 }
 
 func main() {
@@ -41,6 +48,7 @@ func main() {
 	out := flag.String("out", "../../deploy/website/docs/assets/tutorials", "where each tutorial's images go, in a folder per tutorial")
 	only := flag.String("only", "", "follow only this tutorial, such as tutorial-first-site")
 	keep := flag.Bool("keep", false, "keep the work folders, for looking at what a run left")
+	starter := flag.String("starter", "", "a go-webthings-clone checkout to copy instead of gonew's released starter, to follow a tutorial with an unreleased change of the starter")
 	flag.Parse()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -53,7 +61,7 @@ func main() {
 			continue
 		}
 
-		if err := follow(ctx, tut, *webthings, *out, *keep); err != nil {
+		if err := follow(ctx, tut, *webthings, *out, *starter, *keep); err != nil {
 			log.Fatalf("%s: %v", tut.slug, err)
 		}
 
@@ -67,7 +75,7 @@ func main() {
 
 // follow runs one tutorial in a new work folder and writes its images to
 // out/<name>, where name is the slug without "tutorial-".
-func follow(ctx context.Context, tut tutorial, webthings, out string, keep bool) error {
+func follow(ctx context.Context, tut tutorial, webthings, out, starter string, keep bool) error {
 	source, err := os.ReadFile(filepath.Join(webthings, "docs", tut.slug+".md"))
 	if err != nil {
 		return err
@@ -102,8 +110,11 @@ func follow(ctx context.Context, tut tutorial, webthings, out string, keep bool)
 		work:     work,
 		dir:      work,
 		images:   images,
+		starter:  starter,
+		docs:     filepath.Join(webthings, "docs"),
 	}
 	defer t.stopServer()
+	defer t.stopMailpit()
 
 	if err := tut.run(ctx, t); err != nil {
 		return err
@@ -125,4 +136,30 @@ func check(ok bool, format string, args ...any) error {
 	}
 
 	return fmt.Errorf(format, args...)
+}
+
+// prerequisite returns the run of the tutorial slug that t builds on, in the
+// same work folder and without images: following it gives the site that t
+// starts from.
+func (t *run) prerequisite(slug string) (*run, error) {
+	source, err := os.ReadFile(filepath.Join(t.docs, slug+".md"))
+	if err != nil {
+		return nil, err
+	}
+
+	images := filepath.Join(t.work, "prerequisite-images")
+	if err := os.MkdirAll(images, 0o755); err != nil {
+		return nil, err
+	}
+
+	return &run{
+		slug:     t.slug + " (" + slug + ")",
+		markdown: string(source),
+		work:     t.work,
+		dir:      t.work,
+		images:   images,
+		starter:  t.starter,
+		docs:     t.docs,
+		quick:    true,
+	}, nil
 }

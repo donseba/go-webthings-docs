@@ -23,7 +23,9 @@ type browser struct {
 	context playwright.BrowserContext
 }
 
-func newBrowser() (*browser, error) {
+// newBrowser starts Chromium with args on its command line, such as a host
+// resolver rule.
+func newBrowser(args ...string) (*browser, error) {
 	if err := playwright.Install(&playwright.RunOptions{Browsers: []string{"chromium"}, Verbose: false}); err != nil {
 		return nil, fmt.Errorf("installing Playwright's Chromium: %w", err)
 	}
@@ -33,7 +35,7 @@ func newBrowser() (*browser, error) {
 		return nil, err
 	}
 
-	chromium, err := pw.Chromium.Launch()
+	chromium, err := pw.Chromium.Launch(playwright.BrowserTypeLaunchOptions{Args: args})
 	if err != nil {
 		return nil, err
 	}
@@ -75,28 +77,18 @@ func (b *browser) close() {
 // draft", and waits until what it started is done. A confirmation the admin
 // asks for afterwards is left to the next click ("Confirm").
 func click(page playwright.Page, name string) error {
-	target := page.Locator(":is(button, a):visible").
-		Filter(playwright.LocatorFilterOptions{HasText: name}).
-		First()
-
-	if err := target.Click(); err != nil {
+	if err := named(page, name).Click(); err != nil {
 		return fmt.Errorf("%q: %w", name, err)
 	}
 
 	return settle(page)
 }
 
-// confirmIfAsked confirms when the admin asks whether to go on, as it does
-// before some actions.
-func confirmIfAsked(page playwright.Page) error {
-	dialog := page.Locator("dialog[open]")
-
-	open, err := dialog.Count()
-	if err != nil || open == 0 {
-		return err
-	}
-
-	return click(page, "Confirm")
+// named is the first visible button or link with name in its text.
+func named(page playwright.Page, name string) playwright.Locator {
+	return page.Locator(":is(button, a):visible").
+		Filter(playwright.LocatorFilterOptions{HasText: name}).
+		First()
 }
 
 // settle waits for the page to load and its requests to end, such as an
@@ -128,12 +120,18 @@ func expectText(page playwright.Page, url, text string) error {
 		return err
 	}
 
-	body, err := page.Locator("body").InnerText()
+	// The text as written, not as CSS shows it, such as in capitals.
+	body, err := page.Locator("body").TextContent()
 	if err != nil {
 		return err
 	}
 
-	return check(strings.Contains(body, text), "%s does not show %q", url, text)
+	shown := strings.Join(strings.Fields(body), " ")
+	if len(shown) > 400 {
+		shown = shown[:400] + "…"
+	}
+
+	return check(strings.Contains(body, text), "%s does not show %q; it shows: %s", url, text, shown)
 }
 
 // screenshot opens url and saves what the window shows as name.
@@ -177,26 +175,55 @@ func (t *run) elementScreenshot(page playwright.Page, url, selector, name string
 	return err
 }
 
-// recordClip records steps in a new context with the session in state, and
+// recordClip records steps in a new context with the session in state, or
+// as a visitor without one when state is empty, and
 // saves the video as an animated WebP image, name, which every browser and
-// GitHub show without a player.
-func (t *run) recordClip(b *browser, state, name string, steps func(playwright.Page) error) error {
+// GitHub show without a player. The steps get a hand that shows what it does
+// (see hand); in a quick run they run without a recording, at once.
+func (t *run) recordClip(b *browser, state, name string, steps func(*hand) error) error {
+	var session *string
+	if state != "" {
+		session = playwright.String(state)
+	}
+
+	if t.quick {
+		page, err := b.page(&playwright.BrowserNewContextOptions{StorageStatePath: session})
+		if err != nil {
+			return err
+		}
+
+		h, err := newHand(page, false)
+		if err != nil {
+			return err
+		}
+
+		return steps(h)
+	}
+
 	videos := filepath.Join(t.work, "videos")
 
 	page, err := b.page(&playwright.BrowserNewContextOptions{
-		StorageStatePath: playwright.String(state),
+		StorageStatePath: session,
 		RecordVideo:      &playwright.RecordVideo{Dir: playwright.String(videos), Size: &viewport},
+		// The drawn cursor is a style and a script of the recording's own.
+		BypassCSP: playwright.Bool(true),
 	})
 	if err != nil {
 		return err
 	}
 
-	if err := steps(page); err != nil {
+	if err := page.Context().AddInitScript(playwright.Script{Content: playwright.String(cursorScript)}); err != nil {
 		return err
 	}
 
-	// A moment on the published result.
-	time.Sleep(time.Second)
+	h, err := newHand(page, true)
+	if err != nil {
+		return err
+	}
+
+	if err := steps(h); err != nil {
+		return err
+	}
 
 	if err := page.Context().Close(); err != nil {
 		return err

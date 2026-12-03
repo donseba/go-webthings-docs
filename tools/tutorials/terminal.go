@@ -15,6 +15,9 @@ import (
 // the last thing it shows: the recording waits for the site to serve, then
 // stops it.
 func (t *run) recordTerminal(ctx context.Context, shell []string, name string) error {
+	if t.quick {
+		return nil
+	}
 	dir := filepath.Join(t.work, "terminal")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -65,7 +68,7 @@ Hide
 
 	cmd := exec.CommandContext(ctx, "vhs", file)
 	cmd.Dir = t.work
-	cmd.Env = readerEnv()
+	cmd.Env = t.readerEnv()
 
 	output, err := cmd.CombinedOutput()
 	if err != nil {

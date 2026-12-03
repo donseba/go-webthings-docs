@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/mxschmitt/playwright-go"
 )
@@ -18,7 +19,7 @@ const (
 	starterPassword = "change-me-please"
 )
 
-// firstSite follows "Tutorial: your first site".
+// firstSite follows the tutorial "Your first site".
 func firstSite(ctx context.Context, t *run) error {
 	shell := t.blocks("sh")
 	if err := check(len(shell) == 2, "want 2 sh blocks (copy the starter, start it), found %d", len(shell)); err != nil {
@@ -75,13 +76,36 @@ func firstSite(ctx context.Context, t *run) error {
 		return err
 	}
 
-	if err := t.recordClip(b, state, "home-editor.webp", func(p playwright.Page) error {
-		return writePage(p, "Home", welcome)
+	// The clip: the home page before, writing and publishing it, and the
+	// home page after.
+	if err := t.recordClip(b, state, "home-editor.webp", func(h *hand) error {
+		if err := h.goTo(siteURL + "/"); err != nil {
+			return err
+		}
+
+		h.pause(2 * time.Second)
+
+		if err := writePage(h, "Home", welcome); err != nil {
+			return err
+		}
+
+		if err := h.goTo(siteURL + "/"); err != nil {
+			return err
+		}
+
+		h.pause(3 * time.Second)
+
+		return nil
 	}); err != nil {
 		return err
 	}
 
-	if err := writePage(page, "About us", "Corner Bakery opened in 1952, when Rosa and Piet baked their first loaves in the cellar below the shop. Their grandchildren still bake every morning."); err != nil {
+	editor, err := newHand(page, false)
+	if err != nil {
+		return err
+	}
+
+	if err := writePage(editor, "About us", "Corner Bakery opened in 1952, when Rosa and Piet baked their first loaves in the cellar below the shop. Their grandchildren still bake every morning."); err != nil {
 		return err
 	}
 
@@ -96,7 +120,7 @@ func firstSite(ctx context.Context, t *run) error {
 	}
 
 	// Post the news.
-	if err := postNews(page, newsTitle); err != nil {
+	if err := postNews(editor, newsTitle); err != nil {
 		return err
 	}
 
@@ -132,16 +156,23 @@ func firstSite(ctx context.Context, t *run) error {
 	return t.recordTerminal(ctx, shell, "terminal.gif")
 }
 
+// signIn signs in to the admin with the starter's administrator.
 func signIn(page playwright.Page) error {
+	return signInAs(page, starterEmail, starterPassword)
+}
+
+// signInAs signs in to the admin with an account's e-mail address and
+// password.
+func signInAs(page playwright.Page, email, password string) error {
 	if _, err := page.Goto(siteURL + "/admin/"); err != nil {
 		return err
 	}
 
-	if err := page.GetByLabel("Email").Fill(starterEmail); err != nil {
+	if err := page.GetByLabel("Email").Fill(email); err != nil {
 		return err
 	}
 
-	if err := page.GetByLabel("Password").Fill(starterPassword); err != nil {
+	if err := page.GetByLabel("Password").Fill(password); err != nil {
 		return err
 	}
 
@@ -155,9 +186,12 @@ func setUp(t *run, page playwright.Page, title, tagline string) error {
 		func() error { return click(page, "Continue setup") },
 		func() error { return click(page, "Start") },
 
-		// 1. Site.
-		func() error { return selectOption(page.GetByLabel("Default language"), "en") },
-		func() error { return page.GetByLabel("Nederlands (nl)").Uncheck() },
+		// 1. Site: English only, as the starter begins.
+		func() error {
+			ticked := tickedLocales(page)
+
+			return check(len(ticked) == 1 && ticked[0] == "en", "the site should start in English only, not %v", ticked)
+		},
 		func() error { return selectOption(page.GetByLabel("Timezone"), "Europe/Amsterdam") },
 		func() error { return click(page, "Save languages") },
 		func() error { return page.GetByLabel("Site title").Fill(title) },
@@ -233,65 +267,65 @@ func tickOnly(page playwright.Page, keys ...string) error {
 
 // writePage opens a page in the admin, writes text as its content and
 // publishes it.
-func writePage(page playwright.Page, title, text string) error {
-	if _, err := page.Goto(siteURL + "/admin/pages"); err != nil {
+func writePage(h *hand, title, text string) error {
+	if err := h.goTo(siteURL + "/admin/pages"); err != nil {
 		return err
 	}
 
-	link := page.Locator("main a").Filter(playwright.LocatorFilterOptions{HasText: title}).First()
-	if err := link.Click(); err != nil {
+	link := h.page.Locator("main a").Filter(playwright.LocatorFilterOptions{HasText: title}).First()
+	if err := h.clickOn(link); err != nil {
 		return fmt.Errorf("page %s: %w", title, err)
 	}
 
-	return writeAndPublish(page, text)
+	return writeAndPublish(h, text)
 }
 
-func postNews(page playwright.Page, title string) error {
-	if _, err := page.Goto(siteURL + "/admin/news"); err != nil {
+func postNews(h *hand, title string) error {
+	if err := h.goTo(siteURL + "/admin/news"); err != nil {
 		return err
 	}
 
-	if err := click(page, "New post"); err != nil {
+	if err := h.click("New post"); err != nil {
 		return err
 	}
 
-	if err := page.Locator("main [name=Title]").Fill(title); err != nil {
+	if err := h.fill(h.page.Locator("main [name=Title]"), title); err != nil {
 		return err
 	}
 
-	if err := page.GetByLabel("Summary").Fill("The starter that made our name is bubbling again."); err != nil {
+	if err := h.fill(h.page.GetByLabel("Summary"), "The starter that made our name is bubbling again."); err != nil {
 		return err
 	}
 
-	return writeAndPublish(page, "After a summer off, our sourdough is back on the shelves, every day from Tuesday to Saturday. Come early: the first loaves go at seven.")
+	return writeAndPublish(h, "After a summer off, our sourdough is back on the shelves, every day from Tuesday to Saturday. Come early: the first loaves go at seven.")
 }
 
 // writeAndPublish types text into the open editor's content, saves a draft
 // and publishes it, as a reader does.
-func writeAndPublish(page playwright.Page, text string) error {
-	editor := page.Locator("main .ProseMirror").First()
-
-	if err := editor.Click(); err != nil {
+func writeAndPublish(h *hand, text string) error {
+	if err := h.clickOn(h.page.Locator("main .ProseMirror").First()); err != nil {
 		return err
 	}
 
-	if err := page.Keyboard().Press("ControlOrMeta+a"); err != nil {
+	if err := h.page.Keyboard().Press("ControlOrMeta+a"); err != nil {
 		return err
 	}
 
-	if err := page.Keyboard().Type(text, playwright.KeyboardTypeOptions{Delay: playwright.Float(18)}); err != nil {
+	if err := h.typeText(text); err != nil {
 		return err
 	}
 
-	if err := click(page, "Save draft"); err != nil {
+	h.pause(afterAction)
+
+	if err := h.click("Save draft"); err != nil {
 		return err
 	}
 
-	if err := click(page, "Publish this revision"); err != nil {
+	if err := h.click("Publish this revision"); err != nil {
 		return err
 	}
 
-	return confirmIfAsked(page)
+	return h.confirmIfAsked()
 }
 
 // editTemplate makes the change of "Change a template": the tutorial's first
@@ -348,6 +382,17 @@ func (w tutorialWords) after(phrase string) string {
 	return m[1]
 }
 
+// all returns every `code` after phrase, in order.
+func (w tutorialWords) all(phrase string) []string {
+	var found []string
+
+	for _, m := range regexp.MustCompile(regexp.QuoteMeta(phrase)+" `([^`]+)`").FindAllStringSubmatch(w.markdown, -1) {
+		found = append(found, m[1])
+	}
+
+	return found
+}
+
 // quote returns the tutorial's first block quote: the text it suggests.
 func (w tutorialWords) quote() string {
 	m := regexp.MustCompile(`(?m)^> (.+)$`).FindStringSubmatch(w.markdown)
@@ -356,4 +401,28 @@ func (w tutorialWords) quote() string {
 	}
 
 	return strings.TrimSpace(m[1])
+}
+
+// tickedLocales returns the languages ticked on the Site step.
+func tickedLocales(page playwright.Page) []string {
+	// The step may still be opening.
+	if err := page.Locator(`main input[name=Locales]`).First().WaitFor(); err != nil {
+		return nil
+	}
+
+	values, err := page.Locator(`main input[name=Locales]:checked`).All()
+	if err != nil {
+		return nil
+	}
+
+	var locales []string
+
+	for _, value := range values {
+		code, err := value.GetAttribute("value")
+		if err == nil {
+			locales = append(locales, code)
+		}
+	}
+
+	return locales
 }

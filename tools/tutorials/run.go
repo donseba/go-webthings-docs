@@ -25,11 +25,24 @@ type run struct {
 	work, dir string
 	// images is where the tutorial's images go.
 	images string
+	// starter is a starter checkout to copy instead of running gonew; empty
+	// runs the tutorial's gonew line, which gets the released starter.
+	starter string
+	// docs is the docs/ folder the tutorials come from.
+	docs string
+	// quick follows a tutorial without making its images, as the start of a
+	// tutorial that builds on it.
+	quick bool
 
 	server *exec.Cmd
 	// stopped receives the server's end.
 	stopped chan error
 	log     *syncBuffer
+
+	// mailpit catches the site's mail, once a tutorial starts it.
+	mailpit *exec.Cmd
+	// env holds the variables the tutorial exported, as NAME=value.
+	env []string
 }
 
 var fence = regexp.MustCompile("(?ms)^```([a-z]*)\\n(.*?)^```")
@@ -49,8 +62,9 @@ func (t *run) blocks(lang string) []string {
 }
 
 // shell runs a ```sh block line by line, as a reader types it: "cd" moves to
-// another folder, a line ending in "task dev" starts the site in the
-// background, and every other line must succeed.
+// another folder, "export" sets a variable for the lines after it, a line
+// ending in "task dev" starts the site in the background, "mailpit" starts
+// Mailpit in the background, and every other line must succeed.
 func (t *run) shell(ctx context.Context, block string) error {
 	for line := range strings.SplitSeq(strings.TrimSpace(block), "\n") {
 		line = strings.TrimSpace(line)
@@ -65,12 +79,24 @@ func (t *run) shell(ctx context.Context, block string) error {
 			if err := t.startServer(ctx, line); err != nil {
 				return err
 			}
+		case line == "mailpit":
+			if err := t.startMailpit(ctx, line); err != nil {
+				return err
+			}
+		case strings.HasPrefix(line, "export "):
+			if err := t.export(line); err != nil {
+				return err
+			}
+		case t.starter != "" && strings.Contains(line, "gonew"):
+			if err := t.copyStarter(line); err != nil {
+				return err
+			}
 		default:
 			log.Printf("%s: $ %s", t.slug, line)
 
 			cmd := exec.CommandContext(ctx, "sh", "-c", line)
 			cmd.Dir = t.dir
-			cmd.Env = readerEnv()
+			cmd.Env = t.readerEnv()
 
 			output, err := cmd.CombinedOutput()
 			if err != nil {
@@ -83,9 +109,29 @@ func (t *run) shell(ctx context.Context, block string) error {
 }
 
 // readerEnv is the environment of a reader's terminal: no Go workspace, so
-// the site gets the released go-webthings as a reader's does.
-func readerEnv() []string {
-	return append(os.Environ(), "GOWORK=off")
+// the site gets the released go-webthings as a reader's does, and the
+// variables the tutorial exported so far.
+func (t *run) readerEnv() []string {
+	return append(append(os.Environ(), "GOWORK=off"), t.env...)
+}
+
+// export keeps the variable of an "export NAME=value" line for the commands
+// after it, as the reader's terminal does. The value may be quoted.
+func (t *run) export(line string) error {
+	name, value, ok := strings.Cut(strings.TrimSpace(strings.TrimPrefix(line, "export ")), "=")
+	if !ok || name == "" {
+		return fmt.Errorf("%s: want export NAME=value", line)
+	}
+
+	if len(value) >= 2 && (value[0] == '"' || value[0] == '\'') && value[len(value)-1] == value[0] {
+		value = value[1 : len(value)-1]
+	}
+
+	log.Printf("%s: $ %s", t.slug, line)
+
+	t.env = append(t.env, name+"="+value)
+
+	return nil
 }
 
 // siteURL is where the starter serves; see its Taskfile.
@@ -104,7 +150,7 @@ func (t *run) startServer(ctx context.Context, line string) error {
 	t.log = &syncBuffer{}
 	t.server = exec.Command("sh", "-c", line)
 	t.server.Dir = t.dir
-	t.server.Env = readerEnv()
+	t.server.Env = t.readerEnv()
 	t.server.Stdout = t.log
 	t.server.Stderr = t.log
 	// Its own process group, so stopServer also stops what task started.
@@ -152,6 +198,13 @@ func (t *run) stopServer() {
 		log.Printf("%s: the site stopped: %v", t.slug, err)
 	}
 	t.server = nil
+}
+
+// adopt takes over the site that the run of a tutorial before left running:
+// it keeps running when that run ends, and stops with t.
+func (t *run) adopt(before *run) {
+	t.server, t.stopped, t.log = before.server, before.stopped, before.log
+	before.server = nil
 }
 
 func answers(url string) bool {
