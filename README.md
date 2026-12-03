@@ -70,6 +70,24 @@ The app loads deploy files from the filesystem at runtime. When running from the
 root, it uses `deploy/website/docs`; when running the built binary from `deploy/website`,
 it uses the `docs` directory next to the executable. Set `ASSET_DIR` to override this.
 
+## Visitor statistics
+
+The website counts its visits with [Track](https://track.savage-software.com/docs),
+on the server: no script goes in the pages and no cookie in the browser. The
+token stays out of the repository; the server's environment holds it:
+
+| Variable | |
+| --- | --- |
+| `TRACK_TOKEN` | the token of gowebthings.com at Track. Without it, as in development, nothing is counted. |
+| `TRACK_CLIENT_IP_HEADER` | the request header that holds the visitor's address. gowebthings.com runs behind Cloudflare and Caddy, so set `CF-Connecting-IP`; set it only when every request comes through Cloudflare. |
+| `TRACK_TRUSTED_PROXIES` | without `TRACK_CLIENT_IP_HEADER`: the proxies in front of the website, comma-separated addresses or ranges such as `172.16.0.0/12`, whose `X-Forwarded-For` gives the visitor's address. Leave both empty when visitors reach the website directly. |
+
+One registration covers gowebthings.com and its subdomains. With a token, the
+main site's footer links to `/track-opt-out`, where visitors choose not to be
+counted on any of them. Links in the docs load pages into `#content` with
+htmx; these count as page views too (`cmd/website/track.go`). The website
+sends what is left when it stops on `SIGTERM`.
+
 The element documentation templates live under `deploy/website/docs/templates/go_partial`,
 `go_clue`, `go_router`, `go_form`, `go_importmap`, and `go_translator`;
 shared shell templates live under `deploy/website/docs/templates/general`.

@@ -76,6 +76,9 @@ type PageData struct {
 	CurrentPath      string
 	GenerateText     string
 	GenerateImageURL string
+	// OptOutURL is the page where visitors choose not to be counted; see
+	// Options.
+	OptOutURL string
 }
 
 type NavItem struct {

@@ -59,5 +59,8 @@ func pageDefaults(req *http.Request, data PageData) PageData {
 	if data.PromptFace == "" {
 		data.PromptFace = docsPromptFaces[rand.Intn(len(docsPromptFaces))]
 	}
+	if data.OptOutURL == "" {
+		data.OptOutURL = optionsOf(req).OptOutURL
+	}
 	return data
 }
