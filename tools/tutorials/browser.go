@@ -246,6 +246,11 @@ func (t *run) animatedWebP(video, name string) error {
 
 	filter := "fps=10,scale=900:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4"
 
+	// A clip of a small page keeps only the top of the window.
+	if t.clipHeight > 0 {
+		filter = fmt.Sprintf("crop=iw:%d:0:0,", t.clipHeight) + filter
+	}
+
 	commands := [][]string{
 		{"ffmpeg", "-y", "-loglevel", "error", "-i", video, "-vf", filter, "-loop", "0", gif},
 		{"gif2webp", "-quiet", "-lossy", "-q", "70", "-m", "6", "-mixed", gif, "-o", path},

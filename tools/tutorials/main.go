@@ -41,6 +41,7 @@ var tutorials = []tutorial{
 	{slug: "tutorial-visitors", run: visitors},
 	{slug: "tutorial-own-module", run: ownModule},
 	{slug: "tutorial-online", run: online},
+	{slug: "tutorial-one-package", run: onePackage},
 }
 
 func main() {

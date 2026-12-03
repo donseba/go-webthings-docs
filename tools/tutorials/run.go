@@ -43,6 +43,9 @@ type run struct {
 	mailpit *exec.Cmd
 	// env holds the variables the tutorial exported, as NAME=value.
 	env []string
+	// clipHeight, when set, keeps only the top of the window in clips, in
+	// pixels of the recording.
+	clipHeight int
 }
 
 var fence = regexp.MustCompile("(?ms)^```([a-z]*)\\n(.*?)^```")
@@ -63,8 +66,9 @@ func (t *run) blocks(lang string) []string {
 
 // shell runs a ```sh block line by line, as a reader types it: "cd" moves to
 // another folder, "export" sets a variable for the lines after it, a line
-// ending in "task dev" starts the site in the background, "mailpit" starts
-// Mailpit in the background, and every other line must succeed.
+// ending in "task dev" starts the site in the background, "go run ." the
+// app of the tutorial without a site, "mailpit" starts Mailpit in the
+// background, and every other line must succeed.
 func (t *run) shell(ctx context.Context, block string) error {
 	for line := range strings.SplitSeq(strings.TrimSpace(block), "\n") {
 		line = strings.TrimSpace(line)
@@ -77,6 +81,10 @@ func (t *run) shell(ctx context.Context, block string) error {
 			log.Printf("%s: $ %s", t.slug, line)
 		case strings.HasSuffix(line, "task dev"):
 			if err := t.startServer(ctx, line); err != nil {
+				return err
+			}
+		case line == "go run .":
+			if err := t.startServerAt(ctx, line, appURL); err != nil {
 				return err
 			}
 		case line == "mailpit":
@@ -137,12 +145,21 @@ func (t *run) export(line string) error {
 // siteURL is where the starter serves; see its Taskfile.
 const siteURL = "http://127.0.0.1:8092"
 
+// appURL is where the app of "One package in your own app" serves.
+const appURL = "http://127.0.0.1:8093"
+
 // startServer starts the site in the background with line, such as
 // "WEBTHINGS_ADMIN_LANGUAGE=en task dev", and waits until it answers. The
 // first start downloads and builds go-webthings, which takes a while.
 func (t *run) startServer(ctx context.Context, line string) error {
-	if answers(siteURL) {
-		return fmt.Errorf("%s already answers: stop what runs on port 8092 first", siteURL)
+	return t.startServerAt(ctx, line, siteURL)
+}
+
+// startServerAt starts a server in the background with line and waits until
+// it answers at url.
+func (t *run) startServerAt(ctx context.Context, line, url string) error {
+	if answers(url) {
+		return fmt.Errorf("%s already answers: stop what runs there first", url)
 	}
 
 	log.Printf("%s: $ %s", t.slug, line)
@@ -168,7 +185,7 @@ func (t *run) startServer(ctx context.Context, line string) error {
 
 	deadline := time.After(10 * time.Minute)
 
-	for !answers(siteURL) {
+	for !answers(url) {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -182,7 +199,7 @@ func (t *run) startServer(ctx context.Context, line string) error {
 		}
 	}
 
-	log.Printf("%s: the site answers at %s", t.slug, siteURL)
+	log.Printf("%s: the site answers at %s", t.slug, url)
 
 	return nil
 }
