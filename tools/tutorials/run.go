@@ -1,0 +1,198 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+)
+
+// run is the state of one tutorial being followed.
+type run struct {
+	slug     string
+	markdown string
+	// work is the empty folder the tutorial starts in, dir the folder its
+	// commands run in now: a "cd" in a ```sh block moves it.
+	work, dir string
+	// images is where the tutorial's images go.
+	images string
+
+	server *exec.Cmd
+	// stopped receives the server's end.
+	stopped chan error
+	log     *syncBuffer
+}
+
+var fence = regexp.MustCompile("(?ms)^```([a-z]*)\\n(.*?)^```")
+
+// blocks returns the code blocks of the tutorial in a language, such as "sh",
+// in order.
+func (t *run) blocks(lang string) []string {
+	var found []string
+
+	for _, m := range fence.FindAllStringSubmatch(t.markdown, -1) {
+		if m[1] == lang {
+			found = append(found, m[2])
+		}
+	}
+
+	return found
+}
+
+// shell runs a ```sh block line by line, as a reader types it: "cd" moves to
+// another folder, a line ending in "task dev" starts the site in the
+// background, and every other line must succeed.
+func (t *run) shell(ctx context.Context, block string) error {
+	for line := range strings.SplitSeq(strings.TrimSpace(block), "\n") {
+		line = strings.TrimSpace(line)
+
+		switch {
+		case line == "":
+			continue
+		case strings.HasPrefix(line, "cd "):
+			t.dir = filepath.Join(t.dir, strings.TrimSpace(strings.TrimPrefix(line, "cd ")))
+			log.Printf("%s: $ %s", t.slug, line)
+		case strings.HasSuffix(line, "task dev"):
+			if err := t.startServer(ctx, line); err != nil {
+				return err
+			}
+		default:
+			log.Printf("%s: $ %s", t.slug, line)
+
+			cmd := exec.CommandContext(ctx, "sh", "-c", line)
+			cmd.Dir = t.dir
+			cmd.Env = readerEnv()
+
+			output, err := cmd.CombinedOutput()
+			if err != nil {
+				return fmt.Errorf("%s: %w\n%s", line, err, output)
+			}
+		}
+	}
+
+	return nil
+}
+
+// readerEnv is the environment of a reader's terminal: no Go workspace, so
+// the site gets the released go-webthings as a reader's does.
+func readerEnv() []string {
+	return append(os.Environ(), "GOWORK=off")
+}
+
+// siteURL is where the starter serves; see its Taskfile.
+const siteURL = "http://127.0.0.1:8092"
+
+// startServer starts the site in the background with line, such as
+// "WEBTHINGS_ADMIN_LANGUAGE=en task dev", and waits until it answers. The
+// first start downloads and builds go-webthings, which takes a while.
+func (t *run) startServer(ctx context.Context, line string) error {
+	if answers(siteURL) {
+		return fmt.Errorf("%s already answers: stop what runs on port 8092 first", siteURL)
+	}
+
+	log.Printf("%s: $ %s", t.slug, line)
+
+	t.log = &syncBuffer{}
+	t.server = exec.Command("sh", "-c", line)
+	t.server.Dir = t.dir
+	t.server.Env = readerEnv()
+	t.server.Stdout = t.log
+	t.server.Stderr = t.log
+	// Its own process group, so stopServer also stops what task started.
+	t.server.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+
+	if err := t.server.Start(); err != nil {
+		return err
+	}
+
+	t.stopped = make(chan error, 1)
+
+	go func() {
+		t.stopped <- t.server.Wait()
+	}()
+
+	deadline := time.After(10 * time.Minute)
+
+	for !answers(siteURL) {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-deadline:
+			return fmt.Errorf("the site did not start in ten minutes:\n%s", t.log.String())
+		case err := <-t.stopped:
+			t.server = nil
+
+			return fmt.Errorf("the site stopped (%v):\n%s", err, t.log.String())
+		case <-time.After(time.Second):
+		}
+	}
+
+	log.Printf("%s: the site answers at %s", t.slug, siteURL)
+
+	return nil
+}
+
+func (t *run) stopServer() {
+	if t.server == nil || t.server.Process == nil {
+		return
+	}
+
+	_ = syscall.Kill(-t.server.Process.Pid, syscall.SIGTERM)
+	if err := <-t.stopped; err != nil {
+		// Ended by the signal, as asked.
+		log.Printf("%s: the site stopped: %v", t.slug, err)
+	}
+	t.server = nil
+}
+
+func answers(url string) bool {
+	client := http.Client{Timeout: 2 * time.Second}
+
+	resp, err := client.Get(url + "/")
+	if err != nil {
+		return false
+	}
+
+	_ = resp.Body.Close()
+
+	return true
+}
+
+// serverLog is what the site wrote to its terminal so far.
+func (t *run) serverLog() string {
+	if t.log == nil {
+		return ""
+	}
+
+	return t.log.String()
+}
+
+// syncBuffer is a bytes.Buffer that the server's output and the run may use
+// at the same time.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return b.buf.String()
+}

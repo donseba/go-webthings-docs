@@ -131,3 +131,33 @@ It also writes `deploy/website/docs/guides/go-webthings.json`, the guides at
 Use `WEBTHINGS=/path/to/go-webthings task modules` for a checkout elsewhere.
 The deployed website itself does not depend on go-webthings.
 
+Every guide is also served as Markdown, with `.md` added to its address, such
+as `docs.gowebthings.com/go-webthings/getting-started.md`, and linked from the
+guide's "On this page", which lists its second-level headings. `/llms.txt` on
+the main and docs hosts lists the guides (as Markdown), the modules and the
+packages, for language models and other tools (https://llmstxt.org).
+
+## Tutorials
+
+The tutorials are guides too, in the `docs/` folder of go-webthings, such as
+`tutorial-first-site.md`. Their images live here, in
+`deploy/website/docs/assets/tutorials/<tutorial>/`, and the Markdown links to
+them on `docs.gowebthings.com`, so GitHub shows them as well; the generator
+points them at the serving host, so a local server shows its own copies.
+
+`tools/tutorials` (its own Go module) follows each tutorial as a reader would,
+from an empty folder, and makes the images on the way:
+
+```bash
+task tutorials
+```
+
+It runs the commands of the tutorial's own `sh` blocks: `gonew` copies the
+released starter, `task dev` starts it. Then Playwright follows the steps in
+the admin, takes the screenshots and records the browser clips (animated WebP),
+the tutorial's `gohtml` blocks are the template change it makes, and VHS
+records the terminal (a GIF). A step that no longer works stops the run with
+an error, so run it after changing a tutorial or before a release, and commit
+the images it writes. It needs Task, VHS, ffmpeg and gif2webp, and port 8092
+free; the first run downloads Playwright's Chromium.
+
