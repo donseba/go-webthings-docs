@@ -55,8 +55,6 @@ func ownModule(ctx context.Context, t *run) error {
 	// The module's files.
 	for _, file := range []string{
 		"bread/schema/20261204090000_init.sqlite.sql",
-		"bread/schema/20261204090000_init.postgres.sql",
-		"bread/schema/20261204090000_init.mysql.sql",
 		"bread/bread.go",
 	} {
 		if err := t.writeFromTutorial(file); err != nil {

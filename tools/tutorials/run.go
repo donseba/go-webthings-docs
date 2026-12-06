@@ -28,6 +28,9 @@ type run struct {
 	// starter is a starter checkout to copy instead of running gonew; empty
 	// runs the tutorial's gonew line, which gets the released starter.
 	starter string
+	// core is a go-webthings checkout that the site uses instead of the
+	// released version; empty uses the version the starter requires.
+	core string
 	// docs is the docs/ folder the tutorials come from.
 	docs string
 	// quick follows a tutorial without making its images, as the start of a
@@ -95,25 +98,54 @@ func (t *run) shell(ctx context.Context, block string) error {
 			if err := t.export(line); err != nil {
 				return err
 			}
-		case t.starter != "" && strings.Contains(line, "gonew"):
-			if err := t.copyStarter(line); err != nil {
+		case strings.Contains(line, "gonew"):
+			if err := t.newSite(ctx, line); err != nil {
 				return err
 			}
 		default:
-			log.Printf("%s: $ %s", t.slug, line)
-
-			cmd := exec.CommandContext(ctx, "sh", "-c", line)
-			cmd.Dir = t.dir
-			cmd.Env = t.readerEnv()
-
-			output, err := cmd.CombinedOutput()
-			if err != nil {
-				return fmt.Errorf("%s: %w\n%s", line, err, output)
+			if err := t.runLine(ctx, line); err != nil {
+				return err
 			}
 		}
 	}
 
 	return nil
+}
+
+// runLine runs one line in the folder the tutorial is in, as a reader's
+// terminal does, and fails when the line fails.
+func (t *run) runLine(ctx context.Context, line string) error {
+	log.Printf("%s: $ %s", t.slug, line)
+
+	cmd := exec.CommandContext(ctx, "sh", "-c", line)
+	cmd.Dir = t.dir
+	cmd.Env = t.readerEnv()
+
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%s: %w\n%s", line, err, output)
+	}
+
+	return nil
+}
+
+// newSite does what a gonew line does: it runs the line, or copies the
+// starter checkout of -starter instead, and with -core points the new site
+// at the go-webthings checkout.
+func (t *run) newSite(ctx context.Context, line string) error {
+	if t.starter != "" {
+		if err := t.copyStarter(line); err != nil {
+			return err
+		}
+	} else if err := t.runLine(ctx, line); err != nil {
+		return err
+	}
+
+	if t.core == "" {
+		return nil
+	}
+
+	return t.useCore(ctx, line)
 }
 
 // readerEnv is the environment of a reader's terminal: no Go workspace, so
