@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"os"
@@ -52,6 +53,35 @@ func (t *run) copyStarter(line string) error {
 	}
 
 	log.Printf("%s: copied the starter from %s into %s, instead of gonew", t.slug, t.starter, target)
+
+	return nil
+}
+
+// useCore points the site that a gonew line made at the go-webthings
+// checkout of -webthings, instead of the released version the starter
+// requires: with -core, a tutorial is followed with an unreleased change of
+// go-webthings.
+func (t *run) useCore(ctx context.Context, line string) error {
+	fields := strings.Fields(line)
+	site := filepath.Join(t.dir, path.Base(fields[len(fields)-1]))
+
+	commands := [][]string{
+		{"go", "mod", "edit", "-replace", "github.com/donseba/go-webthings=" + t.core},
+		{"go", "mod", "tidy"},
+	}
+
+	for _, args := range commands {
+		cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+		cmd.Dir = site
+		cmd.Env = t.readerEnv()
+
+		output, err := cmd.CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("%s: %w\n%s", strings.Join(args, " "), err, output)
+		}
+	}
+
+	log.Printf("%s: the site uses go-webthings from %s", t.slug, t.core)
 
 	return nil
 }

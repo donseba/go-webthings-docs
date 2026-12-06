@@ -50,7 +50,19 @@ func main() {
 	only := flag.String("only", "", "follow only this tutorial, such as tutorial-first-site")
 	keep := flag.Bool("keep", false, "keep the work folders, for looking at what a run left")
 	starter := flag.String("starter", "", "a go-webthings-clone checkout to copy instead of gonew's released starter, to follow a tutorial with an unreleased change of the starter")
+	core := flag.Bool("core", false, "use the go-webthings checkout of -webthings in the site instead of the released version, to follow a tutorial with an unreleased change of go-webthings")
 	flag.Parse()
+
+	checkout := ""
+
+	if *core {
+		dir, err := filepath.Abs(*webthings)
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		checkout = dir
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -62,7 +74,7 @@ func main() {
 			continue
 		}
 
-		if err := follow(ctx, tut, *webthings, *out, *starter, *keep); err != nil {
+		if err := follow(ctx, tut, *webthings, *out, *starter, checkout, *keep); err != nil {
 			log.Fatalf("%s: %v", tut.slug, err)
 		}
 
@@ -76,7 +88,7 @@ func main() {
 
 // follow runs one tutorial in a new work folder and writes its images to
 // out/<name>, where name is the slug without "tutorial-".
-func follow(ctx context.Context, tut tutorial, webthings, out, starter string, keep bool) error {
+func follow(ctx context.Context, tut tutorial, webthings, out, starter, core string, keep bool) error {
 	source, err := os.ReadFile(filepath.Join(webthings, "docs", tut.slug+".md"))
 	if err != nil {
 		return err
@@ -112,6 +124,7 @@ func follow(ctx context.Context, tut tutorial, webthings, out, starter string, k
 		dir:      work,
 		images:   images,
 		starter:  starter,
+		core:     core,
 		docs:     filepath.Join(webthings, "docs"),
 	}
 	defer t.stopServer()
@@ -160,6 +173,7 @@ func (t *run) prerequisite(slug string) (*run, error) {
 		dir:      t.work,
 		images:   images,
 		starter:  t.starter,
+		core:     t.core,
 		docs:     t.docs,
 		quick:    true,
 	}, nil
